@@ -164,6 +164,14 @@ def holdings(db: Database, account_id: int | None = None, until: str | None = No
         elif r["kind"] == "sell":
             sh = r["shares"] or 0
             avg = h["cost"] / h["shares"] if h["shares"] else 0
+            held = max(h["shares"], 0.0)
+            if sh > held + 1e-9 and (r.get("oversell") or "add") == "add":
+                # more than held: only the shares held leave the position; the rest of the proceeds is plain cash
+                h["realized"] += (r["amount"] * held / sh if sh else 0) - avg * held
+                h["cost"] -= avg * held
+                h["shares"] -= held
+                h["last_trade_price"] = r["price"]
+                continue
             h["realized"] += r["amount"] - avg * sh
             h["cost"] -= avg * sh
             h["shares"] -= sh
@@ -387,7 +395,7 @@ TX_FIELDS = ["ledger_id", "kind", "date", "amount", "currency", "account_id", "t
              "orig_amount", "orig_currency", "category_id", "merchant_id", "member_id", "project_id", "tags", "note",
              "source", "attachment", "status", "confidence", "raw_text", "external_id", "ticker", "shares", "price",
              "fee", "is_demo", "pr_class", "reimbursable", "reimb_payer", "reimb_expected", "reimb_note", "plan_line_id",
-             "tax_amount", "tip_amount", "tax_rate", "as_expense"]
+             "tax_amount", "tip_amount", "tax_rate", "as_expense", "oversell"]
 TAXTIP_KINDS = ("expense", "income", "refund")
 
 
@@ -503,6 +511,9 @@ def normalize_tx(con, data: dict, rates: dict[str, float], existing: dict | None
             fee = tx.get("fee") or 0
             gross = tx["shares"] * tx["price"]
             tx["amount"] = round(gross + fee if kind == "buy" else gross - fee, 2)
+    # selling more shares than the account holds: 'add' (default) = the shares not held just add their proceeds to the
+    # balance (the position stops at 0); 'skip' = the balance stays as it was (they show as a negative position)
+    tx["oversell"] = ("skip" if str(tx.get("oversell") or "").lower() == "skip" else "add") if kind == "sell" else None
     amount = tx.get("amount")
     if amount is None:
         amount = 0.0
