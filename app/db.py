@@ -335,6 +335,8 @@ class Database:
                 out.append("transactions.as_expense")
             if "reimb_done" not in {r[1] for r in con.execute("PRAGMA table_info(transactions)")}:
                 out.append("transactions.reimb_done")
+            if "oversell" not in {r[1] for r in con.execute("PRAGMA table_info(transactions)")}:
+                out.append("transactions.oversell")
             if "credits" in tables and "ledger" not in {r[1] for r in con.execute("PRAGMA table_info(credits)")}:
                 out.append("credits.ledger")
             if "credit_uses" in tables and "split_tx_id" not in {r[1] for r in con.execute("PRAGMA table_info(credit_uses)")}:
@@ -408,7 +410,7 @@ class Database:
             # additive migration: reimbursements 报销 (flag + optional fields on expenses, links from receipts)
             for col, typ in (("reimbursable", "INTEGER DEFAULT 0"), ("reimb_payer", "TEXT"), ("reimb_expected", "REAL"),
                              ("reimb_note", "TEXT"), ("reimb_writeoff", "INTEGER DEFAULT 0"),
-                             ("reimb_done", "INTEGER DEFAULT 0")):
+                             ("reimb_done", "INTEGER DEFAULT 0"), ("oversell", "TEXT")):
                 if col not in tcols:
                     con.execute(f"ALTER TABLE transactions ADD COLUMN {col} {typ}")
             con.execute("""CREATE TABLE IF NOT EXISTS reimb_links (id INTEGER PRIMARY KEY,

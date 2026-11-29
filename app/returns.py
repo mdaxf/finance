@@ -112,7 +112,7 @@ def compute(db: Database, ids: list[int], start, end, currency: str | None = Non
     T = (e - s).days + 1  # days in the period (whole days, start 00:00 to end 24:00)
     q = ",".join("?" * len(ids)) or "NULL"
     rows = db.all(f"""SELECT t.id, t.kind, t.date, t.amount, t.to_amount, t.account_id, t.to_account_id, t.ticker, t.shares,
-        t.price, {REASON_SQL} reason FROM transactions t LEFT JOIN categories c ON c.id=t.category_id
+        t.price, t.oversell, {REASON_SQL} reason FROM transactions t LEFT JOIN categories c ON c.id=t.category_id
         WHERE t.status='posted' AND t.date <= ? AND (t.account_id IN ({q}) OR t.to_account_id IN ({q}))
         ORDER BY t.date, t.id""", [end_cut] + ids + ids)
     # reconciliation checkpoints anchor the account's cash at as_of (processed after that day's transactions)
@@ -206,7 +206,10 @@ def compute(db: Database, ids: list[int], start, end, currency: str | None = Non
                 cash[src] += amt
             if k in ("buy", "sell") and r["ticker"]:
                 tk = r["ticker"].upper()
-                shares[(src, tk)] += (r["shares"] or 0) * (1 if k == "buy" else -1)
+                sh = r["shares"] or 0
+                if k == "sell" and (r["oversell"] or "add") == "add":
+                    sh = min(sh, max(shares[(src, tk)], 0.0))  # shares not held only add their proceeds (see ledger.holdings)
+                shares[(src, tk)] += sh * (1 if k == "buy" else -1)
                 if r["price"] is not None:
                     last_px[tk] = r["price"]
             if in_period:

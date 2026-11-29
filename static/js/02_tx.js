@@ -209,6 +209,7 @@ async function openTx(id, after, preset = {}, opts = {}) {
     <label class="f" data-show="buy sell"><span>Shares</span><input name="shares" type="number" step="any" inputmode="decimal" value="${t.shares ?? ''}"></label>
     <label class="f" data-show="buy sell"><span>Price</span><input name="price" type="number" step="any" inputmode="decimal" value="${t.price ?? ''}"></label>
     <label class="f" data-show="buy sell"><span>Fee</span><input name="fee" type="number" step="any" inputmode="decimal" value="${t.fee ?? ''}"></label>
+    <label class="f" data-show="sell"><span>${i18nText('Shares not held in this account')}</span><select name="oversell"><option value="add" ${t.oversell !== 'skip' ? 'selected' : ''}>${i18nText('Add the proceeds to the balance')}</option><option value="skip" ${t.oversell === 'skip' ? 'selected' : ''}>${i18nText('Skip: the balance stays the same')}</option></select></label>
     <label class="f${U('date')}" ${SCH ? 'style="display:none" data-show="none"' : ''}><span>Date & time</span><input name="date" type="datetime-local" value="${esc((t.date || localDT()).replace(' ', 'T').slice(0, 16))}"></label>
     <label class="f${U('merchant')}" data-show="expense income refund"><span>Merchant / payee</span><input name="merchant" list="dlMerch" value="${esc(t.merchant_name || t.merchant || '')}"></label>
     <label class="f${U('member_id')}" data-show="expense income refund transfer"><span>Member</span><select name="member_id">${listOptions(m.members, t.member_id, '—')}</select></label>
@@ -344,6 +345,7 @@ async function openTx(id, after, preset = {}, opts = {}) {
     o.to_account_id = kind === 'transfer' ? fd.get('to_account_id') : null;
     if (kind !== 'transfer' || $('#toAmtWrap', bg).style.display === 'none') o.to_amount = null;
     for (const k of ['to_amount', 'shares', 'price', 'fee']) if (o[k] === '') o[k] = null;
+    if (o.kind === 'sell') o.oversell = fd.get('oversell') || 'add';
     if (o.amount === '') o.amount = null;
     if (!['expense', 'income', 'refund', 'dividend'].includes(kind)) o.category_id = null;
     o.as_expense = kind === 'transfer' && form.as_expense.checked;
